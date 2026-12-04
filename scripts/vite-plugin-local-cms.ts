@@ -22,10 +22,18 @@ const ALLOWED_MEDIA_EXTENSIONS = new Set([
 ]);
 const MAX_JSON_BYTES = 10 * 1024 * 1024; // 10 MB for JSON metadata
 
-const VIDEO_MIME_TYPES: Record<string, string> = {
+const MEDIA_MIME_TYPES: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.svg': 'image/svg+xml',
   '.mp4': 'video/mp4',
   '.webm': 'video/webm',
   '.mov': 'video/quicktime',
+  '.pdf': 'application/pdf',
+  '.zip': 'application/zip',
 };
 
 function isLocalRequest(req: IncomingMessage): boolean {
@@ -249,14 +257,15 @@ export function localCmsPlugin(): Plugin {
 
         const url = new URL(req.url, 'http://localhost');
 
-        // Serve local videos under /media/* with full HTTP Range (206 Partial Content) support
-        // so even large or non-faststart MP4s (e.g. Twinmotion exports) play and seek immediately.
+        // Serve all local media under /media/* directly from disk (with HTTP 206 Range support).
+        // This ensures newly uploaded images, videos, and PDFs load immediately in dev even though
+        // `public/media/**` is ignored by chokidar to prevent Windows EBUSY crashes.
         if (
           (req.method === 'GET' || req.method === 'HEAD') &&
           url.pathname.startsWith('/media/')
         ) {
           const ext = path.extname(url.pathname).toLowerCase();
-          const mimeType = VIDEO_MIME_TYPES[ext];
+          const mimeType = MEDIA_MIME_TYPES[ext];
           if (mimeType) {
             try {
               const decodedRel = decodeURIComponent(url.pathname.replace(/^\/+/, ''));
